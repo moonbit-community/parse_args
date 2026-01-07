@@ -12,6 +12,9 @@ pub struct Args {
 }
 
 ///|
+pub suberror ParseError String
+
+///|
 /// Parse command line arguments with simple configuration
 pub fn parse(
   args : ArrayView[String],
@@ -22,7 +25,7 @@ pub fn parse(
   negatable? : ArrayView[String] = [],
   double_dash? : Bool = true,
   stop_early? : Bool = false,
-) -> Args raise {
+) -> Args raise ParseError {
   let positional : Array[String] = []
   let flags_map : Map[String, Bool] = {}
   let options_map : Map[String, String] = {}
@@ -80,7 +83,7 @@ pub fn parse(
           Some(v) => v
           None => {
             guard args is [next_arg, .. rest_args] else {
-              fail("Option --\{name} requires a value")
+              raise ParseError("Option --\{name} requires a value")
             }
             args = rest_args
             next_arg
@@ -93,7 +96,7 @@ pub fn parse(
           Some(v) => v
           None => {
             guard args is [next_arg, .. rest_args] else {
-              fail("Collection --\{name} requires a value")
+              raise ParseError("Collection --\{name} requires a value")
             }
             args = rest_args
             next_arg
@@ -118,14 +121,14 @@ pub fn parse(
           } else if option_set.contains(resolved) {
             // Option requires a value
             guard args is [next_arg, .. rest_args] else {
-              fail("Option -\{ch} requires a value")
+              raise ParseError("Option -\{ch} requires a value")
             }
             options_map[resolved] = next_arg
             args = rest_args
           } else if collection_set.contains(resolved) {
             // Collection requires a value
             guard args is [next_arg, .. rest_args] else {
-              fail("Collection -\{ch} requires a value")
+              raise ParseError("Collection -\{ch} requires a value")
             }
             let value = next_arg
             match collections_map.get_from_string(resolved) {
@@ -145,10 +148,14 @@ pub fn parse(
             continue rest
           } else if option_set.contains(resolved) {
             // Option requires a value
-            fail("Option -\{ch} in combined short flags requires a value")
+            raise ParseError(
+              "Option -\{ch} in combined short flags requires a value",
+            )
           } else if collection_set.contains(resolved) {
             // Collection requires a value
-            fail("Collection -\{ch} in combined short flags requires a value")
+            raise ParseError(
+              "Collection -\{ch} in combined short flags requires a value",
+            )
           } else {
             // Unknown flag - treat as positional
             positional.push(arg)
