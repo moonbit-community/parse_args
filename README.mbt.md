@@ -102,6 +102,8 @@ test {
 - Parse repeated options (collections: `--include src --include lib`)
 - Support aliases (`-v` → `--verbose`)
 - Negatable flags (`--no-verbose`)
+- Reject values for boolean flags (`--verbose=true`)
+- Reject conflicting or invalid argument declarations
 - Handle `--` separator (everything after is positional)
 - Stop early for subcommand parsing (`stop_early=true`)
 - Treat unknown options as positional arguments
@@ -109,7 +111,7 @@ test {
 ## What It Doesn't Do
 
 - No automatic help generation
-- No validation or required argument checking
+- No required argument checking
 - No type conversion (all values are strings)
 - No default values
 - No environment variable support

@@ -116,3 +116,62 @@ test "parse subcommands" {
     ),
   )
 }
+
+///|
+test "reject values for boolean flags" {
+  let _ = parse(["--verbose=true"], flags=["verbose"]) catch {
+    ParseError(msg) => {
+      debug_inspect(msg, content="\"Flag --verbose does not take a value\"")
+      return
+    }
+  }
+  fail("Should have raised an error")
+}
+
+///|
+test "unknown negatable flags are positional" {
+  let result = parse(["--no-cache"], flags=["cache"])
+  debug_inspect(result.flags.get("cache"), content="None")
+  debug_inspect(result.positional, content="[\"--no-cache\"]")
+}
+
+///|
+test "options consume values that look like flags" {
+  let result = parse(["--output", "--name"], options=["output"])
+  debug_inspect(result.options.get("output"), content="Some(\"--name\")")
+}
+
+///|
+test "combined short flags do not partially apply unknown groups" {
+  let result = parse(["-az"], flags=["a"])
+  debug_inspect(result.flags.get("a"), content="None")
+  debug_inspect(result.positional, content="[\"-az\"]")
+}
+
+///|
+test "reject conflicting declarations" {
+  let _ = parse([], flags=["output"], options=["output"]) catch {
+    ParseError(msg) => {
+      debug_inspect(
+        msg,
+        content="\"Argument output cannot be both a flag and an option\"",
+      )
+      return
+    }
+  }
+  fail("Should have raised an error")
+}
+
+///|
+test "reject negatable declarations without matching flag" {
+  let _ = parse([], negatable=["color"]) catch {
+    ParseError(msg) => {
+      debug_inspect(
+        msg,
+        content="\"Negatable argument color must be declared as a flag\"",
+      )
+      return
+    }
+  }
+  fail("Should have raised an error")
+}

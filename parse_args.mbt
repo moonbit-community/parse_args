@@ -53,6 +53,35 @@ pub fn parse(
   let collection_set = Set::from_array(collections.map(s => s[:]))
   let negatable_set = Set::from_array(negatable.map(s => s[:]))
 
+  let mut names = options[:]
+  while names is [name, .. rest] {
+    names = rest
+    if flag_set.contains(name) {
+      raise ParseError("Argument \{name} cannot be both a flag and an option")
+    }
+  }
+  names = collections[:]
+  while names is [name, .. rest] {
+    names = rest
+    if flag_set.contains(name) {
+      raise ParseError(
+        "Argument \{name} cannot be both a flag and a collection",
+      )
+    }
+    if option_set.contains(name) {
+      raise ParseError(
+        "Argument \{name} cannot be both an option and a collection",
+      )
+    }
+  }
+  names = negatable[:]
+  while names is [name, .. rest] {
+    names = rest
+    if !flag_set.contains(name) {
+      raise ParseError("Negatable argument \{name} must be declared as a flag")
+    }
+  }
+
   // Helper to resolve aliases
   fn resolve_alias(name : StringView) -> String {
     aliases.get_from_string(name).unwrap_or(name.to_owned())
@@ -85,6 +114,9 @@ pub fn parse(
       if name is [.. "no-", .. base_name] {
         let base_resolved = resolve_alias(base_name)
         if negatable_set.contains(base_resolved) {
+          if value is Some(_) {
+            raise ParseError("Flag --\{name} does not take a value")
+          }
           flags_map[base_resolved] = false
           continue
         }
@@ -92,6 +124,9 @@ pub fn parse(
       let resolved = resolve_alias(name)
       if flag_set.contains(resolved) {
         // if it's a flag
+        if value is Some(_) {
+          raise ParseError("Flag --\{name} does not take a value")
+        }
         flags_map[resolved] = true
       } else if option_set.contains(resolved) {
         // if it's an option
@@ -128,52 +163,64 @@ pub fn parse(
       }
     } else if arg is [.. "-", .. rest] && rest.length() > 0 {
       // Handle short options
-      let mut short = rest
-      while short is [ch, .. remaining] {
+      if rest is [ch] {
         let resolved = resolve_alias(ch.to_string())
-        if remaining is [] {
-          if flag_set.contains(resolved) {
-            flags_map[resolved] = true
-          } else if option_set.contains(resolved) {
-            // Option requires a value
-            guard args is [next_arg, .. rest_args] else {
-              raise ParseError("Option -\{ch} requires a value")
-            }
-            options_map[resolved] = next_arg
-            args = rest_args
-          } else if collection_set.contains(resolved) {
-            // Collection requires a value
-            guard args is [next_arg, .. rest_args] else {
-              raise ParseError("Collection -\{ch} requires a value")
-            }
-            let value = next_arg
-            match collections_map.get_from_string(resolved) {
-              Some(arr) => arr.push(value)
-              None => collections_map[resolved] = [value]
-            }
-            args = rest_args
-          } else {
-            // Unknown flag - treat as positional
-            positional.push(arg)
-          }
-          break
-        } else if flag_set.contains(resolved) {
+        if flag_set.contains(resolved) {
           flags_map[resolved] = true
-          short = remaining
         } else if option_set.contains(resolved) {
           // Option requires a value
-          raise ParseError(
-            "Option -\{ch} in combined short flags requires a value",
-          )
+          guard args is [next_arg, .. rest_args] else {
+            raise ParseError("Option -\{ch} requires a value")
+          }
+          options_map[resolved] = next_arg
+          args = rest_args
         } else if collection_set.contains(resolved) {
           // Collection requires a value
-          raise ParseError(
-            "Collection -\{ch} in combined short flags requires a value",
-          )
+          guard args is [next_arg, .. rest_args] else {
+            raise ParseError("Collection -\{ch} requires a value")
+          }
+          let value = next_arg
+          match collections_map.get_from_string(resolved) {
+            Some(arr) => arr.push(value)
+            None => collections_map[resolved] = [value]
+          }
+          args = rest_args
         } else {
           // Unknown flag - treat as positional
           positional.push(arg)
-          break
+        }
+      } else {
+        let mut unknown = false
+        let mut short = rest
+        while short is [ch, .. remaining] {
+          let resolved = resolve_alias(ch.to_string())
+          if flag_set.contains(resolved) {
+            short = remaining
+          } else if option_set.contains(resolved) {
+            // Option requires a value
+            raise ParseError(
+              "Option -\{ch} in combined short flags requires a value",
+            )
+          } else if collection_set.contains(resolved) {
+            // Collection requires a value
+            raise ParseError(
+              "Collection -\{ch} in combined short flags requires a value",
+            )
+          } else {
+            // Unknown flag - treat as positional
+            unknown = true
+            break
+          }
+        }
+        if unknown {
+          positional.push(arg)
+        } else {
+          short = rest
+          while short is [ch, .. remaining] {
+            let resolved = resolve_alias(ch.to_string())
+            flags_map[resolved] = true
+            short = remaining
+          }
         }
       }
     } else {
