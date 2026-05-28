@@ -1,0 +1,23 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "peter-jerry-ye/parse_args"
+
+// Values
+pub fn parse(ArrayView[String], flags? : ArrayView[String], options? : ArrayView[String], collections? : ArrayView[String], aliases? : Map[String, String], negatable? : ArrayView[String], double_dash? : Bool, stop_early? : Bool) -> Args raise ParseError
+
+// Errors
+pub suberror ParseError {
+  ParseError(String)
+}
+
+// Types and methods
+pub struct Args {
+  positional : Array[String]
+  flags : Map[String, Bool]
+  options : Map[String, String]
+  collections : Map[String, Array[String]]
+}
+
+// Type aliases
+
+// Traits
+

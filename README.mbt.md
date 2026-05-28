@@ -71,10 +71,13 @@ test {
   )
 
   // Access collections (multiple values)
-  inspect(result.collections.get("include"), content="Some([\"src\", \"lib\"])")
+  debug_inspect(
+    result.collections.get("include"),
+    content="Some([\"src\", \"lib\"])",
+  )
 
   // Access positional arguments
-  inspect(result.positional, content="[\"input.txt\"]")
+  debug_inspect(result.positional, content="[\"input.txt\"]")
 }
 ```
 
@@ -84,7 +87,7 @@ test {
   // Error handling: option requires a value
   let _ = parse(["--output"], options=["output"]) catch {
     ParseError(msg) => {
-      inspect(msg, content="Option --output requires a value")
+      debug_inspect(msg, content="\"Option --output requires a value\"")
       return
     }
   }

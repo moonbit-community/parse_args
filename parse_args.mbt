@@ -26,7 +26,9 @@ pub struct Args {
 }
 
 ///|
-pub suberror ParseError String
+pub suberror ParseError {
+  ParseError(String)
+}
 
 ///|
 /// Parse command line arguments with simple configuration
@@ -53,7 +55,7 @@ pub fn parse(
 
   // Helper to resolve aliases
   fn resolve_alias(name : StringView) -> String {
-    aliases.get_from_string(name).unwrap_or(name.to_string())
+    aliases.get_from_string(name).unwrap_or(name.to_owned())
   }
 
   let mut args = args[:]
@@ -67,7 +69,7 @@ pub fn parse(
     }
 
     // Stop early if requested and we hit a non-option
-    if stop_early && not(arg.has_prefix("-")) {
+    if stop_early && !arg.has_prefix("-") {
       positional.push(arg)
       positional.push_iter(args.iter())
       break
@@ -76,8 +78,8 @@ pub fn parse(
       // Handle long options (--name or --name=value)
       // Extract name and value
       let eq = rest.find("=")
-      let name = if eq is Some(pos) { try! rest[:pos] } else { rest }
-      let value = if eq is Some(pos) { Some(try! rest[pos + 1:]) } else { None }
+      let name = if eq is Some(pos) { rest[:pos] } else { rest }
+      let value = if eq is Some(pos) { Some(rest[pos + 1:]) } else { None }
 
       // Handle --no- prefix for negatable flags
       if name is [.. "no-", .. base_name] {
@@ -103,7 +105,7 @@ pub fn parse(
             next_arg
           }
         }
-        options_map[resolved] = value.to_string()
+        options_map[resolved] = value.to_owned()
       } else if collection_set.contains(resolved) {
         // if it's a collection
         let value = match value {
@@ -117,8 +119,8 @@ pub fn parse(
           }
         }
         match collections_map.get_from_string(resolved) {
-          Some(arr) => arr.push(value.to_string())
-          None => collections_map[resolved] = [value.to_string()]
+          Some(arr) => arr.push(value.to_owned())
+          None => collections_map[resolved] = [value.to_owned()]
         }
       } else {
         // Unknown option - treat as positional
@@ -126,10 +128,10 @@ pub fn parse(
       }
     } else if arg is [.. "-", .. rest] && rest.length() > 0 {
       // Handle short options
-      loop rest {
-        [] => ()
-        [ch] => {
-          let resolved = resolve_alias(ch.to_string())
+      let mut short = rest
+      while short is [ch, .. remaining] {
+        let resolved = resolve_alias(ch.to_string())
+        if remaining is [] {
           if flag_set.contains(resolved) {
             flags_map[resolved] = true
           } else if option_set.contains(resolved) {
@@ -154,27 +156,24 @@ pub fn parse(
             // Unknown flag - treat as positional
             positional.push(arg)
           }
-        }
-        [ch, .. rest] => {
-          let resolved = resolve_alias(ch.to_string())
-          if flag_set.contains(resolved) {
-            flags_map[resolved] = true
-            continue rest
-          } else if option_set.contains(resolved) {
-            // Option requires a value
-            raise ParseError(
-              "Option -\{ch} in combined short flags requires a value",
-            )
-          } else if collection_set.contains(resolved) {
-            // Collection requires a value
-            raise ParseError(
-              "Collection -\{ch} in combined short flags requires a value",
-            )
-          } else {
-            // Unknown flag - treat as positional
-            positional.push(arg)
-            break
-          }
+          break
+        } else if flag_set.contains(resolved) {
+          flags_map[resolved] = true
+          short = remaining
+        } else if option_set.contains(resolved) {
+          // Option requires a value
+          raise ParseError(
+            "Option -\{ch} in combined short flags requires a value",
+          )
+        } else if collection_set.contains(resolved) {
+          // Collection requires a value
+          raise ParseError(
+            "Collection -\{ch} in combined short flags requires a value",
+          )
+        } else {
+          // Unknown flag - treat as positional
+          positional.push(arg)
+          break
         }
       }
     } else {
