@@ -8,14 +8,14 @@ as positional arguments, not errors.
 
 ## Installation
 
-`moon add peter_jerry_ye/parse_args`
+`moon add moonbit-community/parse_args`
 
 ## Basic Usage
 
 ```moonbit check
 ///|
 test {
-  let result = parse(
+  let result = @parse_args.parse(
     ["--verbose", "-o", "output.txt", "input.txt"],
     flags=["verbose"],
     options=["output", "o"],
@@ -43,7 +43,7 @@ test {
   // - Collections: --include multiple times
   // - Key-value syntax: --format=json
   // - Positional arguments: input.txt
-  let result = parse(
+  let result = @parse_args.parse(
     [
       "-vq", // Combined short flags
        "-o", "output.txt", // Option with alias
@@ -85,7 +85,7 @@ test {
 ///|
 test {
   // Error handling: option requires a value
-  let _ = parse(["--output"], options=["output"]) catch {
+  let _ = @parse_args.parse(["--output"], options=["output"]) catch {
     ParseError(msg) => {
       debug_inspect(msg, content="\"Option --output requires a value\"")
       return

@@ -14,7 +14,9 @@
 
 ///|
 test "parse basic flags" {
-  let result = parse(["--verbose", "-q", "file.txt"], flags=["verbose", "q"])
+  let result = @parse_args.parse(["--verbose", "-q", "file.txt"], flags=[
+    "verbose", "q",
+  ])
   debug_inspect(result.flags.get("verbose"), content="Some(true)")
   debug_inspect(result.flags.get("q"), content="Some(true)")
   debug_inspect(result.positional, content="[\"file.txt\"]")
@@ -22,7 +24,7 @@ test "parse basic flags" {
 
 ///|
 test "parse options with values" {
-  let result = parse(["--output", "file.txt", "-v"], flags=["v"], options=[
+  let result = @parse_args.parse(["--output", "file.txt", "-v"], flags=["v"], options=[
     "output",
   ])
   debug_inspect(result.options.get("output"), content="Some(\"file.txt\")")
@@ -31,7 +33,7 @@ test "parse options with values" {
 
 ///|
 test "parse collections" {
-  let result = parse(["--include", "src", "--include", "lib"], collections=[
+  let result = @parse_args.parse(["--include", "src", "--include", "lib"], collections=[
     "include",
   ])
   debug_inspect(
@@ -43,7 +45,7 @@ test "parse collections" {
 ///|
 test "parse with aliases" {
   let aliases = { "v": "verbose", "o": "output" }
-  let result = parse(
+  let result = @parse_args.parse(
     ["-v", "-o", "file.txt"],
     flags=["verbose"],
     options=["output"],
@@ -55,26 +57,30 @@ test "parse with aliases" {
 
 ///|
 test "parse negatable flags" {
-  let result = parse(["--no-verbose"], flags=["verbose"], negatable=["verbose"])
+  let result = @parse_args.parse(["--no-verbose"], flags=["verbose"], negatable=[
+    "verbose",
+  ])
   debug_inspect(result.flags.get("verbose"), content="Some(false)")
 }
 
 ///|
 test "parse with double dash" {
-  let result = parse(["--verbose", "--", "--not-a-flag"], flags=["verbose"])
+  let result = @parse_args.parse(["--verbose", "--", "--not-a-flag"], flags=[
+    "verbose",
+  ])
   debug_inspect(result.flags.get("verbose"), content="Some(true)")
   debug_inspect(result.positional, content="[\"--not-a-flag\"]")
 }
 
 ///|
 test "parse key-value syntax" {
-  let result = parse(["--output=file.txt"], options=["output"])
+  let result = @parse_args.parse(["--output=file.txt"], options=["output"])
   debug_inspect(result.options.get("output"), content="Some(\"file.txt\")")
 }
 
 ///|
 test "parse combined short flags" {
-  let result = parse(["-vq"], flags=["v", "q"])
+  let result = @parse_args.parse(["-vq"], flags=["v", "q"])
   debug_inspect(result.flags.get("v"), content="Some(true)")
   debug_inspect(result.flags.get("q"), content="Some(true)")
 }
@@ -82,7 +88,7 @@ test "parse combined short flags" {
 ///|
 test "demonstrate examples" {
   // This test demonstrates the examples work without running println
-  let result1 = parse(
+  let result1 = @parse_args.parse(
     ["--verbose", "-o", "output.txt", "input.txt"],
     flags=["verbose"],
     options=["output", "o"],
@@ -90,9 +96,10 @@ test "demonstrate examples" {
   debug_inspect(result1.flags.get("verbose"), content="Some(true)")
   debug_inspect(result1.options.get("o"), content="Some(\"output.txt\")")
   debug_inspect(result1.positional, content="[\"input.txt\"]")
-  let result2 = parse(["--include", "src", "--include", "lib", "main.mbt"], collections=[
-    "include",
-  ])
+  let result2 = @parse_args.parse(
+    ["--include", "src", "--include", "lib", "main.mbt"],
+    collections=["include"],
+  )
   debug_inspect(
     result2.collections.get("include"),
     content="Some([\"src\", \"lib\"])",
@@ -102,13 +109,15 @@ test "demonstrate examples" {
 
 ///|
 test "parse - and -1" {
-  let result = parse(["-", "-1", "file.txt"])
+  let result = @parse_args.parse(["-", "-1", "file.txt"])
   debug_inspect(result.positional, content="[\"-\", \"-1\", \"file.txt\"]")
 }
 
 ///|
 test "parse subcommands" {
-  let result = parse(["--help", "hello"], stop_early=true, flags=["help"])
+  let result = @parse_args.parse(["--help", "hello"], stop_early=true, flags=[
+    "help",
+  ])
   debug_inspect(
     result.positional,
     content=(
@@ -119,7 +128,7 @@ test "parse subcommands" {
 
 ///|
 test "reject values for boolean flags" {
-  let _ = parse(["--verbose=true"], flags=["verbose"]) catch {
+  let _ = @parse_args.parse(["--verbose=true"], flags=["verbose"]) catch {
     ParseError(msg) => {
       debug_inspect(msg, content="\"Flag --verbose does not take a value\"")
       return
@@ -130,27 +139,27 @@ test "reject values for boolean flags" {
 
 ///|
 test "unknown negatable flags are positional" {
-  let result = parse(["--no-cache"], flags=["cache"])
+  let result = @parse_args.parse(["--no-cache"], flags=["cache"])
   debug_inspect(result.flags.get("cache"), content="None")
   debug_inspect(result.positional, content="[\"--no-cache\"]")
 }
 
 ///|
 test "options consume values that look like flags" {
-  let result = parse(["--output", "--name"], options=["output"])
+  let result = @parse_args.parse(["--output", "--name"], options=["output"])
   debug_inspect(result.options.get("output"), content="Some(\"--name\")")
 }
 
 ///|
 test "combined short flags do not partially apply unknown groups" {
-  let result = parse(["-az"], flags=["a"])
+  let result = @parse_args.parse(["-az"], flags=["a"])
   debug_inspect(result.flags.get("a"), content="None")
   debug_inspect(result.positional, content="[\"-az\"]")
 }
 
 ///|
 test "reject conflicting declarations" {
-  let _ = parse([], flags=["output"], options=["output"]) catch {
+  let _ = @parse_args.parse([], flags=["output"], options=["output"]) catch {
     ParseError(msg) => {
       debug_inspect(
         msg,
@@ -164,7 +173,7 @@ test "reject conflicting declarations" {
 
 ///|
 test "reject negatable declarations without matching flag" {
-  let _ = parse([], negatable=["color"]) catch {
+  let _ = @parse_args.parse([], negatable=["color"]) catch {
     ParseError(msg) => {
       debug_inspect(
         msg,
