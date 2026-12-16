@@ -127,6 +127,41 @@ test "parse subcommands" {
 }
 
 ///|
+test "stop_early uses the first positional argument regardless of spelling" {
+  let cases : ReadOnlyArray[String] = [
+    "run", "-", "-1", "-x", "-vx", "--unknown",
+  ]
+  for first in cases {
+    let stopped = @parse_args.parse(
+      [first, "--verbose", "--", "-v"],
+      flags=["verbose", "v"],
+      stop_early=true,
+    )
+    assert_eq(stopped.positional, [first, "--verbose", "--", "-v"])
+    assert_true(stopped.flags.is_empty())
+    let normal = @parse_args.parse([first, "--verbose"], flags=["verbose", "v"])
+    assert_eq(normal.positional, [first])
+    assert_eq(normal.flags.get("verbose"), Some(true))
+    assert_eq(normal.flags.get("v"), None)
+  }
+}
+
+///|
+test "consumed values and declared numeric flags do not stop parsing" {
+  let result = @parse_args.parse(
+    ["--output", "file", "-I", "-1", "-1", "--", "-1"],
+    flags=["1"],
+    options=["output"],
+    collections=["I"],
+    stop_early=true,
+  )
+  assert_eq(result.options.get("output"), Some("file"))
+  assert_true(result.collections.get("I") is Some(["-1"]))
+  assert_eq(result.flags.get("1"), Some(true))
+  assert_eq(result.positional, ["-1"])
+}
+
+///|
 test "reject values for boolean flags" {
   let _ = @parse_args.parse(["--verbose=true"], flags=["verbose"]) catch {
     ParseError(msg) => {

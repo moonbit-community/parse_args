@@ -123,12 +123,6 @@ pub fn parse(
       break
     }
 
-    // Stop early if requested and we hit a non-option
-    if stop_early && !arg.has_prefix("-") {
-      positional.push(arg)
-      positional.push_iter(args.iter())
-      break
-    }
     if arg is [.. "--", .. rest] && rest.length() > 0 {
       // Handle long options (--name or --name=value)
       // Extract name and value
@@ -252,6 +246,11 @@ pub fn parse(
     } else {
       // Everything else is positional
       positional.push(arg)
+    }
+    // Unknown options are positional too. Forward the rest verbatim.
+    if stop_early && !positional.is_empty() {
+      positional.push_iter(args.iter())
+      break
     }
   }
   {
