@@ -6,6 +6,15 @@ Parse boolean flags, string options, and repeated collections with support for
 aliases, negatable flags, and combined short flags. Unknown options are treated
 as positional arguments, not errors.
 
+With `stop_early=true`, parsing stops at the first positional argument.
+This includes `-`, undeclared `-1`, and unknown options. For example, if
+only `verbose` is declared, `-1 --verbose` leaves both arguments positional.
+Values consumed by options or collections do not trigger early stopping.
+
+By default, `--` ends option parsing and is discarded. If parsing has
+already stopped, the remaining arguments pass through unchanged, including
+any `--` intended for a subcommand.
+
 ## Installation
 
 `moon add moonbit-community/parse_args`
