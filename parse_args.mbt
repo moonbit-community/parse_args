@@ -87,6 +87,32 @@ pub fn parse(
     aliases.get_from_string(name).unwrap_or(name.to_owned())
   }
 
+  // Match the same spelling and alias resolution as --no-... below.
+  fn check_negation(name : StringView) -> Unit raise ParseError {
+    if name is [.. "no-", .. base] {
+      let flag = resolve_alias(base)
+      if negatable_set.contains(flag) {
+        raise ParseError(
+          "Argument \{name} conflicts with negatable flag \{flag}",
+        )
+      }
+    }
+  }
+  if !negatable.is_empty() {
+    for name in flags {
+      check_negation(name)
+    }
+    for name in options {
+      check_negation(name)
+    }
+    for name in collections {
+      check_negation(name)
+    }
+    for name, _ in aliases {
+      check_negation(name)
+    }
+  }
+
   let mut args = args[:]
   while args is [arg, .. rest] {
     args = rest

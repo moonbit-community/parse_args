@@ -172,6 +172,57 @@ test "reject conflicting declarations" {
 }
 
 ///|
+fn reject_negation_conflict(
+  flags~ : ArrayView[String] = ["color"],
+  options~ : ArrayView[String] = [],
+  collections~ : ArrayView[String] = [],
+  aliases~ : Map[String, String] = Map([]),
+) -> Unit raise {
+  let _ = @parse_args.parse([], flags~, options~, collections~, aliases~, negatable=[
+    "color",
+  ]) catch {
+    ParseError(msg) => {
+      assert_eq(msg, "Argument no-color conflicts with negatable flag color")
+      return
+    }
+  }
+  fail("Accepted a conflicting declaration")
+}
+
+///|
+test "reject declarations shadowed by a negated flag before reading args" {
+  reject_negation_conflict(flags=["color", "no-color"])
+  reject_negation_conflict(options=["no-color"])
+  reject_negation_conflict(collections=["no-color"])
+  reject_negation_conflict(aliases={ "no-color": "color" })
+}
+
+///|
+test "a negated alias also reserves its spelling" {
+  let _ = @parse_args.parse(
+    [],
+    flags=["color"],
+    negatable=["color"],
+    aliases={ "c": "color" },
+    options=["no-c"],
+  ) catch {
+    ParseError(msg) => {
+      assert_eq(msg, "Argument no-c conflicts with negatable flag color")
+      return
+    }
+  }
+  fail("Accepted a conflicting declaration")
+}
+
+///|
+test "no- remains available for ordinary options" {
+  let result = @parse_args.parse(["--no-color", "red"], flags=["color"], options=[
+    "no-color",
+  ])
+  assert_eq(result.options.get("no-color"), Some("red"))
+}
+
+///|
 test "reject negatable declarations without matching flag" {
   let _ = @parse_args.parse([], negatable=["color"]) catch {
     ParseError(msg) => {
